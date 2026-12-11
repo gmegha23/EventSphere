@@ -1,0 +1,42 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createService} from '../src/service.ts';
+
+const ev = {code:'R1',name:'Rock Night',venue:'Indore Arena',category:'concert',startsAt:'2030-01-01T18:00:00Z',price:500,seats:10};
+function setup(){
+  let now = new Date('2029-01-01T00:00:00Z');
+  const s = createService(':memory:', () => now);
+  const a = s.register('a@x.com','password1').id, b = s.register('b@x.com','password1').id;
+  return {s,a,b,e:s.addEvent(ev).id,later:()=>{now=new Date('2031-01-01T00:00:00Z')}};
+}
+test('login checks password; duplicate email rejected',()=>{const {s,a}=setup();
+  assert.equal(s.login('a@x.com','password1').id,a);
+  assert.throws(()=>s.login('a@x.com','nope'),/Invalid/);
+  assert.throws(()=>s.register('a@x.com','password1'),/registered/)});
+test('event code is unique on add and update',()=>{const {s}=setup();
+  assert.throws(()=>s.addEvent(ev),/code already/);
+  const o=s.addEvent({...ev,code:'R2'});
+  assert.throws(()=>s.updateEvent(o.id,{code:'R1'}),/code already/)});
+test('booking stores total at booking-time price and lowers seats',()=>{const {s,a,e}=setup();
+  const bk=s.book(a,e,2); s.updateEvent(e,{price:900});
+  assert.equal(bk.total,1000); assert.equal(bk.status,'confirmed');
+  assert.equal(s.myBookings(a)[0].total,1000); assert.equal(s.getEvent(e).seats,8)});
+test('invalid ticket counts leave seats unchanged',()=>{const {s,a,e}=setup();
+  for(const n of [0,-1,1.5,11,'2']) assert.throws(()=>s.book(a,e,n),/Tickets/);
+  assert.equal(s.getEvent(e).seats,10)});
+test('past events cannot be booked or cancelled, and are not upcoming',()=>{const {s,a,e,later}=setup();
+  const bk=s.book(a,e,1); later();
+  assert.throws(()=>s.book(a,e,1),/started/);
+  assert.throws(()=>s.cancel(a,bk.id),/started/);
+  assert.equal(s.search({}).length,0)});
+test('only owner cancels, once, and seats return',()=>{const {s,a,b,e}=setup();
+  const bk=s.book(a,e,3);
+  assert.throws(()=>s.cancel(b,bk.id),/your own/);
+  assert.equal(s.cancel(a,bk.id).status,'cancelled');
+  assert.throws(()=>s.cancel(a,bk.id),/already/);
+  assert.equal(s.getEvent(e).seats,10)});
+test('search filters and add seats',()=>{const {s,e}=setup();
+  assert.equal(s.search({name:'rock',venue:'indore',category:'concert',minPrice:'400',maxPrice:'600',from:'2029-12-01',to:'2030-01-01'}).length,1);
+  assert.equal(s.search({maxPrice:'100'}).length,0);
+  assert.equal(s.addSeats(e,50).seats,60);
+  assert.throws(()=>s.addSeats(e,0),/Seats/)});
