@@ -1,127 +1,361 @@
-# EventSphere
+# EventSphere – Event Management & Ticket Booking Platform
 
-EventSphere is an event management and ticket booking platform based on the Incubyte Event Ticket Booking assessment. The application uses MongoDB/Mongoose with three roles: CUSTOMER discovers published events, ORGANIZER manages owned drafts after admin approval, and ADMIN approves organizers and reviews/publishes events. The old SQLite service and regression tests remain for Incubyte compatibility, but SQLite no longer serves active event HTTP routes. Booking persistence is still deferred and its API returns 501; this phase does not implement booking checkout.
+EventSphere is a full-stack event management and ticket booking application developed as part of the Incubyte Software Craftsperson Apprenticeship assessment. It allows customers to discover events and book tickets, organizers to create and manage events, and administrators to manage users, approve organizers, and review events.
 
-## Architecture
+The application is built using React, TypeScript, Node.js, Express, and MongoDB with Mongoose. It includes role-based access control, secure authentication, ticket inventory management, booking cancellation, and QR-based ticket verification.
 
-See [docs/architecture.md](docs/architecture.md). Backend models are in the models directory, auth and event services are in services, the MongoDB connection is in config, and transaction-safe inventory operations are in the inventory service.
+## 1. Key Features
 
-## Requirements
+### Customer
+- Register and log in securely.
+- Browse and search published events.
+- View event details and ticket availability.
+- Book tickets and receive booking confirmation.
+- View booking history and booking details.
+- Cancel eligible bookings.
+- Access QR-based booking tickets.
+- Manage personal profile.
 
-- Node.js 22 or later and npm
-- MongoDB Community Server (local) or a MongoDB Atlas cluster
-- A replica set for multi-document event administration, organizer registration, and booking transactions (Atlas clusters provide this; local deployments must enable one)
+### Organizer
+- Register as an event organizer.
+- Wait for administrator approval.
+- Create, edit, and manage events.
+- Submit events for administrator review.
+- View event bookings and attendee information.
+- Scan and verify customer QR tickets.
+- Check in attendees and view check-in history.
+- Manage organizer profile.
 
-## Install MongoDB locally
+### Administrator
+- Access the admin dashboard and analytics.
+- Approve or reject organizer registration requests.
+- Review, approve, reject, and publish events.
+- Manage events and customers.
+- View and manage bookings.
+- View reports and booking information.
+- Manage administrator profile and security settings.
 
-Install MongoDB Community Server for your operating system from [MongoDB Community Server downloads](https://www.mongodb.com/try/download/community). Start the MongoDB service and configure it as a replica set before using booking transactions. Add this to the MongoDB configuration file and restart the service:
+### Booking and Ticket Management
+- Reserve available ticket inventory.
+- Prevent overselling through MongoDB transactions.
+- Restore ticket availability when eligible bookings are cancelled.
+- Generate a secure QR ticket for each booking.
+- Verify tickets and prevent duplicate check-ins.
+- Revoke ticket validity when a booking is cancelled.
+
+## 2. Technology Stack
+
+| Area | Technologies |
+|---|---|
+| Frontend | React, TypeScript, Vite |
+| Styling | HTML5, CSS3, Tailwind CSS |
+| Backend | Node.js, Express.js, TypeScript |
+| Database | MongoDB, Mongoose |
+| Authentication | JWT, bcrypt |
+| Validation | Zod |
+| Testing | Jest, Supertest, Vitest |
+| Version Control | Git, GitHub |
+
+## 3. Project Architecture
+
+The application follows a frontend and backend architecture.
+
+- **Frontend:** Handles user interfaces, navigation, forms, dashboards, event discovery, booking, and ticket verification screens.
+- **Backend:** Provides REST APIs, authentication, authorization, event management, booking operations, and QR ticket verification.
+- **Database:** MongoDB stores users, events, bookings, ticket inventory, organizer profiles, and other application records.
+
+For more details, see [docs/architecture.md](docs/architecture.md).
+
+## 4. Project Structure
+
+```text
+EventSphere/
+├── backend/
+│   ├── src/
+│   │   ├── config/
+│   │   ├── controllers/
+│   │   ├── middleware/
+│   │   ├── models/
+│   │   ├── routes/
+│   │   ├── services/
+│   │   ├── utils/
+│   │   └── validators/
+│   ├── test/
+│   ├── .env.example
+│   └── package.json
+│
+├── frontend/
+│   ├── src/
+│   │   ├── components/
+│   │   ├── context/
+│   │   ├── hooks/
+│   │   ├── pages/
+│   │   └── services/
+│   └── package.json
+│
+├── docs/
+│   └── architecture.md
+│
+├── prompts/
+├── README.md
+├── .env.example
+└── test-report.txt
+```
+
+## 5. Requirements
+
+Before running the project, install:
+
+- Node.js 22 or later
+- npm
+- MongoDB Community Server or MongoDB Atlas
+- Git
+- A code editor such as Visual Studio Code
+
+**Important:** A MongoDB replica set is required for multi-document transactions. For local development, configure MongoDB as a single-node replica set. MongoDB Atlas clusters support transactions.
+
+## 6. Backend Setup
+
+### Step 1: Clone the repository
+
+```bash
+git clone https://github.com/gmegha23/EventSphere.git
+cd EventSphere
+```
+
+### Step 2: Install backend dependencies
+
+```bash
+cd backend
+npm install
+```
+
+### Step 3: Configure environment variables
+
+Create a `.env` file inside the backend directory.
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Configure the required values in `backend/.env`:
+
+```env
+MONGODB_URI=mongodb://127.0.0.1:27017/eventsphere?replicaSet=eventsphere-rs
+
+JWT_SECRET=your_secure_random_secret_at_least_32_characters
+QR_TICKET_ENCRYPTION_KEY=your_different_secure_random_key_at_least_32_characters
+
+JWT_ACCESS_TTL=15m
+REFRESH_TOKEN_DAYS=30
+PASSWORD_RESET_TOKEN_MINUTES=30
+BCRYPT_ROUNDS=12
+
+PORT=3000
+NODE_ENV=development
+
+FRONTEND_URL=http://localhost:5173
+CORS_ORIGINS=http://localhost:5173
+
+ADMIN_EMAIL=admin@example.com
+ADMIN_PASSWORD=your_secure_admin_password
+ADMIN_NAME=EventSphere Admin
+```
+
+Set the remaining optional email configuration variables if password reset email functionality is required.
+
+**Security:** Use different, securely generated secrets for JWT and QR ticket encryption. Never commit actual credentials or `.env` files to GitHub.
+
+### Step 4: Start MongoDB
+
+For local MongoDB development, configure a replica set named `eventsphere-rs`.
+
+Add the following to your MongoDB configuration:
 
 ```yaml
 replication:
   replSetName: eventsphere-rs
 ```
 
-Initialize the replica set once using `mongosh`:
+Restart MongoDB and initialize the replica set once:
 
 ```javascript
 rs.initiate()
 ```
 
-A single-node replica set is sufficient for local development and transaction testing. A standalone `mongod` can be used for connectivity and non-transactional model operations, but event creation, organizer registration, and inventory transactions require a replica set.
+### Step 5: Initialize the database
 
-## MongoDB Atlas
+Run the required database commands from the backend directory:
 
-Create an Atlas cluster, database user, and network access rule for the development machine. Copy the driver's connection string and set its database name to `eventsphere`, for example:
-
-```dotenv
-MONGODB_URI=mongodb+srv://<user>:<password>@<cluster-host>/eventsphere?retryWrites=true&w=majority
-```
-
-Replace the placeholders locally. Never commit credentials. Atlas users must have access to the selected database, and the network rule must allow the connecting host.
-
-## Backend setup
-
-```powershell
-cd backend
-npm install
-Copy-Item .env.example .env
-```
-
-Set `MONGODB_URI` in `backend/.env`. For a local replica set:
-
-```dotenv
-MONGODB_URI=mongodb://127.0.0.1:27017/eventsphere?replicaSet=eventsphere-rs
-JWT_SECRET=replace_with_a_long_random_secret
-PORT=3000
-NODE_ENV=development
-```
-
-Use a cryptographically generated JWT secret of at least 32 characters. Set `FRONTEND_URL`/`CORS_ORIGINS` to the frontend origin. Password reset email requires `SMTP_HOST`, `SMTP_PORT`, and `SMTP_FROM` (plus credentials when required by the provider). Admins are created only by the protected seed command, using `ADMIN_EMAIL` and `ADMIN_PASSWORD` from the local environment.
-
-Verify the live connection and indexes, then seed development categories:
-
-```powershell
+```bash
 npm run db:check
 npm run db:indexes
 npm run db:seed
 npm run db:admin
+```
+
+The admin seed command uses the configured administrator credentials.
+
+### Step 6: Start the backend server
+
+```bash
 npm run dev
 ```
 
-The admin seed command requires `ADMIN_EMAIL` and `ADMIN_PASSWORD`. It promotes an existing account with that email in place, hashes the configured password with bcrypt, and never creates a duplicate. Re-running it for an existing ADMIN leaves that account unchanged. Run backend tests and compile with `npm test`, `npm run test:auth`, `npm run test:events`, and `npx tsc --noEmit`.
+The backend runs on:
 
-`db:indexes` creates and lists indexes for all 18 models. Indexes build automatically outside production; run the explicit index command during deployment. The local replica-set helper (`npm run db:replica:init`) is for a local `mongod` already started with `--replSet eventsphere-rs`; set `MONGODB_LOCAL_PORT` if it is not using port 27018.
-
-## Model relationships and indexes
-
-Models use MongoDB ObjectId references with Mongoose `ref` metadata. Users own organizer profiles, events, bookings, reviews, notifications, wishlists, waitlist entries, and audit actions. Events reference their organizer, category, venue, ticket types, seats, bookings, coupons, wishlists, reviews, and waitlist entries. Bookings reference the customer and event; booking items preserve ticket name, unit price, quantity, total price, and currency at purchase time. Payments, refunds, and check-ins reference bookings.
-
-Unique indexes protect user email, event code, category name/slug, event seat labels, ticket names per event, booking references, one payment per booking, coupon codes per event, one wishlist/review/waitlist entry per user and event, one booking item per seat, and one check-in per booking. Compound indexes cover event discovery, inventory state, booking history, notifications, and audit lookups.
-
-## Inventory transactions
-
-`reserveTickets` conditionally decrements `availableCount` only when enough inventory remains, increments reservations, holds requested seats, creates the booking, and snapshots its ticket price inside one MongoDB transaction. Any failed condition throws and MongoDB aborts the transaction, restoring all document changes. `releasePendingBooking` changes booking state, restores counts, and releases held seats in one transaction. Atlas or a local replica set is mandatory; standalone MongoDB does not support these transactions.
-
-## Tests and checks
-
-```powershell
-cd backend
-npx tsc --noEmit
-npm test
-npm run test:auth
-npm run test:events
+```text
+http://localhost:3000
 ```
 
-Mongoose model/index and retained SQLite regression tests run in the default suite. Auth, event API, and inventory integration tests require `MONGODB_URI` pointing at a real MongoDB database; multi-document operations require a replica set. The auth/event Jest suites skip their live cases when no URI is configured; a skipped test is not a connection verification.
+## 7. Frontend Setup
 
-## Frontend
+Open a new terminal from the project root.
 
-```powershell
+### Step 1: Navigate to frontend
+
+```bash
 cd frontend
+```
+
+### Step 2: Install dependencies
+
+```bash
 npm install
+```
+
+### Step 3: Start the frontend
+
+```bash
 npm run dev
+```
+
+The frontend runs on:
+
+```text
+http://localhost:5173
+```
+
+Open the URL in your browser to access EventSphere.
+
+## 8. Application Screenshots
+
+Screenshots of the actual running application should be added here.
+
+Create a folder named `screenshots/` in the project root and save your application screenshots inside it.
+
+Suggested screenshots:
+
+| Screenshot | Description |
+|---|---|
+| `homepage.png` | EventSphere homepage |
+| `customer_dashboard.png` | Customer dashboard |
+| `organizer_dashboard.png` | Organizer dashboard |
+| `admin_dashboard.png` | Administrator dashboard |
+
+After adding the screenshots, display them using Markdown:
+
+Use screenshots captured from the actual application, not sample mockups.
+
+## 9. Testing and Verification
+
+Testing was performed using Jest, Supertest, and Vitest.
+
+The latest recorded verification results are:
+
+| Test / Check | Result |
+|---|---|
+| Backend Jest tests | 14 suites, 83 tests passed |
+| Backend npm test | 15 tests passed |
+| Frontend Vitest | 29 test files, 175 tests passed |
+| Backend TypeScript compilation | Passed |
+| Frontend TypeScript compilation | Passed |
+| Frontend production build | Passed |
+
+### Run Backend Tests
+
+From the backend directory:
+
+```bash
+npm test
+npx tsc --noEmit
+```
+
+### Run Frontend Tests
+
+From the frontend directory:
+
+```bash
 npm test
 npm run build
 ```
 
-The frontend provides public event discovery, customer dashboard, organizer approval/dashboard/event/profile pages, admin organizer and event review, admin event management, login/registration, password reset, in-memory access-token handling, refresh cookies, and protected role dashboards. Auth APIs include register, organizer/register, login, refresh, logout, me, forgot-password, and reset-password under /api/auth. Refresh credentials are HttpOnly cookies; access tokens are kept in memory. Booking UI is an entry point only and does not submit orders or reserve inventory in this phase.
+### Test Report
 
-## Organizer and event review workflow
+The detailed test report is available in:
 
-Public organizer registration creates an ORGANIZER user and a PENDING OrganizerProfile. Pending/rejected accounts cannot create events. Admins can list/search/filter organizer requests under Organizer Requests and approve or reject them with a reason. After approval, organizers create only DRAFT events, edit or delete only their own DRAFT/REJECTED events, and submit drafts for review. Submission sets PENDING_REVIEW. Admin review transitions to APPROVED or REJECTED (with reviewer and timestamp); approved events remain hidden until the administrator publishes them. Publication is tracked independently as PUBLISHED/UNPUBLISHED, and customer search/detail queries only return published events. Admin-only overrides remain available through Manage Events.
+[test-report.txt](test-report.txt)
 
-The backend enforces role, ownership, and status rules regardless of frontend visibility. Routes include `/api/admin/organizers`, `/api/admin/organizers/:id/approve|reject`, `/api/organizer/profile`, `/api/organizer/events` and `/api/organizer/events/:id/submit`, and `/api/admin/events/review` plus approve/reject/publish/unpublish actions. Organizer registration and multi-document event creation require a MongoDB replica set. Rejection reasons and responsible admin IDs/timestamps are stored with the organizer profile or event.
+**Note:** The results above represent the latest recorded test runs. Camera-based QR scanning should also be manually tested in a supported browser with camera permission enabled. The physical camera workflow has not been fully verified.
 
-The event catalogue has been migrated from SQLite to MongoDB. Legacy SQLite service code and tests remain as regression coverage, but no active event HTTP endpoint calls it. Booking endpoints remain unavailable pending their later MongoDB migration. Existing SQLite tests continue to protect the Incubyte implementation.
+## 10. Important Implementation Notes
 
-## Environment variables
+- Booking inventory updates use MongoDB transactions to help prevent overselling.
+- Booking cancellation restores eligible ticket inventory.
+- QR ticket verification uses secure tokens and prevents repeated check-ins.
+- Cancelled tickets cannot be used for check-in.
+- Checked-in bookings cannot be cancelled.
+- Revenue reporting represents confirmed booking amounts, not necessarily settled payments or profit.
+- A real payment gateway and payment settlement integration are not implemented.
+- Existing bookings without QR tickets do not automatically receive one.
+- Camera-based scanning requires browser camera permission and a secure context such as localhost or HTTPS.
 
-`backend/.env.example` and the root `.env.example` contain placeholders only. Keep real values in ignored `.env` files.
+## 11. My AI Usage
 
-## Phase boundary
+I used AI tools as assistants during the development of EventSphere.
 
-MongoDB auth, event management, and discovery are implemented. Booking checkout and reservation APIs remain deferred; the event detail Book Tickets button is disabled and no inventory is changed from the UI. Verify the database connection with the db:check command; it performs a real ping and reports failure when MongoDB is unreachable.
+**Tools Used:**
+- ChatGPT
+- OpenAI Codex
 
-## AI usage
+**How I Used AI:**
 
-Codex assisted with the MongoDB/Mongoose architecture, authentication, event management, inventory transactions, and documentation. Keep only genuine conversation exports in `prompts/`; do not fabricate or summarize exports.
+I used ChatGPT to understand technical concepts, discuss application architecture, troubleshoot development errors, improve implementation ideas, and prepare project documentation. I used Codex to assist with code implementation, backend and frontend development, database integration, debugging, and test-related tasks.
+
+I reviewed the generated suggestions, worked with the code, tested implemented features, and made changes based on the application's requirements.
+
+**My Reflection:**
+
+AI tools helped me save development time and understand unfamiliar technical problems. They were useful for debugging and exploring different implementation approaches. At the same time, I learned that AI-generated code should not be accepted without understanding and testing it. This project helped me improve my problem-solving skills and gain practical experience in full-stack application development.
+
+## 12. AI Conversation History
+
+The `prompts/` directory contains the AI conversation history used during this assessment.
+
+The original exported conversation files or public share links should be included without summarizing, editing, or converting them.
+
+Every AI session used for this assessment should be included. If an AI tool does not support exporting conversation history, include a complete copy of the conversation in a text file and clearly identify the tool.
+
+Credentials, personal information, and local file paths may be redacted where necessary.
+
+## 13. Future Improvements
+
+- Integrate a real payment gateway.
+- Improve application performance and scalability.
+- Add more end-to-end testing.
+- Perform load testing for high-volume ticket bookings.
+- Improve monitoring and error logging.
+- Complete manual testing of camera-based QR scanning.
+
+## 14. GitHub Repository
+
+**Project Repository:**  
+https://github.com/gmegha23/EventSphere
+
+## Demo Video
+
+[Watch EventSphere Demo](https://drive.google.com/file/d/1GFhBGiLbDnr_wj9mqqUZqCXNTIYLNHBX/view?usp=sharing)
+
+---
+
+**EventSphere – Event Management & Ticket Booking Platform**
