@@ -1,0 +1,5 @@
+import mongoose, { Schema, Types, type Model } from "mongoose";
+export interface AuditLog { actorId?: Types.ObjectId; action: string; entityType: string; entityId: string; details?: Record<string, unknown>; }
+const schema = new Schema<AuditLog>({ actorId: { type: Schema.Types.ObjectId, ref: "User" }, action: { type: String, required: true, trim: true, maxlength: 120 }, entityType: { type: String, required: true, trim: true, maxlength: 100 }, entityId: { type: String, required: true, trim: true, maxlength: 100 }, details: { type: Schema.Types.Mixed } }, { timestamps: true });
+schema.index({ entityType: 1, entityId: 1, createdAt: -1 }); schema.index({ actorId: 1, createdAt: -1 });
+export const AuditLogModel: Model<AuditLog> = mongoose.models.AuditLog as Model<AuditLog> ?? mongoose.model<AuditLog>("AuditLog", schema);

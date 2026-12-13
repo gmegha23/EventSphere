@@ -1,0 +1,7 @@
+import mongoose, { Schema, Types, type Model } from "mongoose";
+export interface BookingItem { bookingId: Types.ObjectId; ticketTypeId: Types.ObjectId; seatId?: Types.ObjectId; ticketName: string; unitPriceMinor: number; quantity: number; totalPriceMinor: number; currency: string; }
+const int = { validator: Number.isInteger, message: "Value must be an integer" };
+const schema = new Schema<BookingItem>({ bookingId: { type: Schema.Types.ObjectId, ref: "Booking", required: true }, ticketTypeId: { type: Schema.Types.ObjectId, ref: "TicketType", required: true }, seatId: { type: Schema.Types.ObjectId, ref: "Seat" }, ticketName: { type: String, required: true, trim: true, maxlength: 100 }, unitPriceMinor: { type: Number, required: true, min: 0, validate: int }, quantity: { type: Number, required: true, min: 1, validate: int }, totalPriceMinor: { type: Number, required: true, min: 0, validate: int }, currency: { type: String, required: true, default: "INR", uppercase: true, minlength: 3, maxlength: 3 } }, { timestamps: true });
+schema.pre("validate", function () { if (this.totalPriceMinor !== this.unitPriceMinor * this.quantity) this.invalidate("totalPriceMinor", "must equal unitPriceMinor multiplied by quantity"); });
+schema.index({ bookingId: 1, createdAt: 1 }); schema.index({ ticketTypeId: 1 }); schema.index({ seatId: 1 }, { unique: true, sparse: true });
+export const BookingItemModel: Model<BookingItem> = mongoose.models.BookingItem as Model<BookingItem> ?? mongoose.model<BookingItem>("BookingItem", schema);

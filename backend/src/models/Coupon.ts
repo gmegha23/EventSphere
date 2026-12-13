@@ -1,0 +1,5 @@
+import mongoose, { Schema, Types, type Model } from "mongoose";
+export interface Coupon { eventId: Types.ObjectId; code: string; discountPercent?: number; discountMinor?: number; maxUses?: number; usedCount: number; startsAt: Date; endsAt: Date; active: boolean; }
+const schema = new Schema<Coupon>({ eventId: { type: Schema.Types.ObjectId, ref: "Event", required: true }, code: { type: String, required: true, trim: true, uppercase: true, maxlength: 40 }, discountPercent: { type: Number, min: 1, max: 100 }, discountMinor: { type: Number, min: 0, validate: Number.isInteger }, maxUses: { type: Number, min: 1, validate: Number.isInteger }, usedCount: { type: Number, required: true, default: 0, min: 0, validate: Number.isInteger }, startsAt: { type: Date, required: true }, endsAt: { type: Date, required: true }, active: { type: Boolean, default: true } }, { timestamps: true });
+schema.index({ eventId: 1, code: 1 }, { unique: true }); schema.index({ eventId: 1, active: 1, startsAt: 1, endsAt: 1 });
+export const CouponModel: Model<Coupon> = mongoose.models.Coupon as Model<Coupon> ?? mongoose.model<Coupon>("Coupon", schema);

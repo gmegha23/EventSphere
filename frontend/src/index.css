@@ -1,1 +1,8 @@
 @import "tailwindcss";
+
+@media print {
+  body.printing-ticket * { visibility: hidden !important; }
+  body.printing-ticket .active-ticket-print, body.printing-ticket .active-ticket-print * { visibility: visible !important; }
+  body.printing-ticket .active-ticket-print { position: absolute; inset: 0 auto auto 0; width: 100%; border: 0 !important; box-shadow: none !important; }
+  body.printing-ticket .active-ticket-print a, body.printing-ticket .active-ticket-print button { display: none !important; }
+}

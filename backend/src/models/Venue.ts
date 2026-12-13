@@ -1,0 +1,5 @@
+import mongoose, { Schema, type Model } from "mongoose";
+export interface Venue { name: string; address: string; city: string; country: string; timezone: string; latitude?: number; longitude?: number; }
+const schema = new Schema<Venue>({ name: { type: String, required: true, trim: true, maxlength: 180 }, address: { type: String, required: true, trim: true, maxlength: 500 }, city: { type: String, required: true, trim: true, maxlength: 100 }, country: { type: String, required: true, trim: true, maxlength: 100 }, timezone: { type: String, required: true, default: "Asia/Kolkata" }, latitude: { type: Number, min: -90, max: 90 }, longitude: { type: Number, min: -180, max: 180 } }, { timestamps: true });
+schema.index({ city: 1, name: 1 });
+export const VenueModel: Model<Venue> = mongoose.models.Venue as Model<Venue> ?? mongoose.model<Venue>("Venue", schema);

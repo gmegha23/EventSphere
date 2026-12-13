@@ -1,0 +1,6 @@
+import mongoose, { Schema, Types, type Model } from "mongoose";
+import { PaymentStatuses, type PaymentStatus } from "./types.ts";
+export interface Payment { bookingId: Types.ObjectId; provider: string; providerOrderId?: string; providerPaymentId?: string; amountMinor: number; currency: string; status: PaymentStatus; }
+const schema = new Schema<Payment>({ bookingId: { type: Schema.Types.ObjectId, ref: "Booking", required: true, unique: true }, provider: { type: String, required: true, default: "razorpay" }, providerOrderId: String, providerPaymentId: String, amountMinor: { type: Number, required: true, min: 0, validate: Number.isInteger }, currency: { type: String, required: true, default: "INR", uppercase: true, minlength: 3, maxlength: 3 }, status: { type: String, enum: PaymentStatuses, default: "PENDING", required: true } }, { timestamps: true });
+schema.index({ providerOrderId: 1 }, { unique: true, sparse: true }); schema.index({ providerPaymentId: 1 }, { unique: true, sparse: true }); schema.index({ status: 1, createdAt: -1 });
+export const PaymentModel: Model<Payment> = mongoose.models.Payment as Model<Payment> ?? mongoose.model<Payment>("Payment", schema);
